@@ -10,30 +10,30 @@ docker compose up --build
 
 ## Что умеет
 
-GET / — приветствие (GREETING)
+GET / -- приветствие (GREETING)
 
-GET /health — liveness: дешёвый, не трогает БД, всегда 200
+GET /health -- liveness: дешёвый, не трогает БД, всегда 200
 
-GET /ready — readiness: проверяет PostgreSQL с таймаутом, при недоступности БД отдаёт 503
+GET /ready -- readiness: проверяет PostgreSQL с таймаутом, при недоступности БД отдаёт 503
 
-GET /messages — список сообщений
+GET /messages -- список сообщений
 
-POST /messages — добавить сообщение: {"author": "...", "text": "..."}
+POST /messages -- добавить сообщение: {"author": "...", "text": "..."}
 
-GET /metrics — RED-метрики в формате Prometheus
+GET /metrics -- RED-метрики в формате Prometheus
 
-POST /alerts/webhook — приёмник алертов от Alertmanager (Pydantic), логирует alert_received
+POST /alerts/webhook -- приёмник алертов от Alertmanager (Pydantic), логирует alert_received
 
 ## Наблюдаемость
 
 Логи
 
-Структурированные JSON-логи через structlog. Middleware логирует каждый запрос событием request_completed (метод, путь, статус, длительность), без заголовков и тела запроса — секреты не утекают.
+Структурированные JSON-логи через structlog. Middleware логирует каждый запрос событием request_completed (метод, путь, статус, длительность), без заголовков и тела запроса -- секреты не утекают.
 
 Метрики
-http_requests_total{method,path,status} — Counter
+http_requests_total{method,path,status} -- Counter
 
-http_request_duration_seconds{method,path} — Histogram
+http_request_duration_seconds{method,path} -- Histogram
 
 Отдаются на GET /metrics.
 
@@ -43,7 +43,7 @@ UI: http://localhost:9090
 
 Scrape-конфиг: prometheus/prometheus.yml, target app:8000
 
-Правило алерта: prometheus/alert_rules.yml — HighRequestRate (rate(http_requests_total[1m]) > 10, for: 1m)
+Правило алерта: prometheus/alert_rules.yml -- HighRequestRate (rate(http_requests_total[1m]) > 10, for: 1m)
 
 ## Grafana
 
@@ -93,6 +93,7 @@ k6 run load-test.js
 
 ## Структура проекта
 
+```text
 guestbook-observability/
 ├── main.py
 ├── config.py
@@ -109,7 +110,10 @@ guestbook-observability/
 ├── alertmanager/
 │   └── alertmanager.yml
 └── grafana/
-    ├── provisioning/
-    │   ├── datasources/default.yaml
-    │   └── dashboards/default.yaml
-    └── dashboards/red.json
+    └── provisioning/
+        ├── datasources/
+        │   └── default.yaml
+        └── dashboards/
+            ├── default.yaml
+            └── red.json
+```
