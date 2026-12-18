@@ -1,14 +1,14 @@
 from contextlib import asynccontextmanager
 
 import psycopg
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 from config import settings
 
 
 def connect():
-    return psycopg.connect(settings.database_url)
+    return psycopg.connect(settings.database_url, connect_timeout=2)
 
 
 @asynccontextmanager
@@ -36,7 +36,19 @@ def index():
 
 @app.get("/health")
 def health():
+    # liveness: дешёвый, не трогает БД
     return {"status": "ok"}
+
+
+@app.get("/ready")
+def ready():
+    # readiness: честно проверяет БД; connect_timeout=2 гарантирует таймаут
+    try:
+        with connect() as conn:
+            conn.execute("SELECT 1")
+    except Exception:
+        raise HTTPException(status_code=503, detail="database not ready")
+    return {"status": "ready"}
 
 
 @app.get("/messages")
