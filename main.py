@@ -4,6 +4,8 @@ from contextlib import asynccontextmanager
 import psycopg
 import structlog
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import Response
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from pydantic import BaseModel
 
 from config import settings
@@ -21,6 +23,17 @@ structlog.configure(
 )
 
 log = structlog.get_logger()
+
+REQUEST_COUNT = Counter(
+    "http_requests_total",
+    "Total HTTP requests",
+    ["method", "path", "status"],
+)
+REQUEST_DURATION = Histogram(
+    "http_request_duration_seconds",
+    "HTTP request duration",
+    ["method", "path"],
+)
 
 
 def connect():
@@ -53,15 +66,31 @@ async def logging_middleware(request: Request, call_next):
     )
     start = time.perf_counter()
     response = await call_next(request)
-    duration_ms = (time.perf_counter() - start) * 1000
+    duration_s = time.perf_counter() - start
+
+    REQUEST_COUNT.labels(
+        method=request.method,
+        path=request.url.path,
+        status=str(response.status_code),
+    ).inc()
+    REQUEST_DURATION.labels(
+        method=request.method,
+        path=request.url.path,
+    ).observe(duration_s)
+
     log.info(
         "request_completed",
         method=request.method,
         path=request.url.path,
         status=response.status_code,
-        duration_ms=round(duration_ms, 2),
+        duration_ms=round(duration_s * 1000, 2),
     )
     return response
+
+
+@app.get("/metrics")
+def metrics():
+    return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
 @app.get("/")
