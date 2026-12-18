@@ -10,6 +10,10 @@ from pydantic import BaseModel
 
 from config import settings
 
+from typing import Any
+
+from pydantic import BaseModel
+
 structlog.configure(
     processors=[
         structlog.contextvars.merge_contextvars,
@@ -130,3 +134,14 @@ def add_message(message: Message):
             (message.author, message.text),
         )
     return {"ok": True}
+
+class AlertPayload(BaseModel):
+    receiver: str
+    status: str
+    alerts: list[dict[str, Any]]
+
+
+@app.post("/alerts/webhook")
+def alerts_webhook(payload: AlertPayload):
+    log.info("alert_received", payload=payload.model_dump())
+    return {"status": "received"}
