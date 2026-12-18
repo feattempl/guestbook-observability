@@ -1,10 +1,26 @@
+import time
 from contextlib import asynccontextmanager
 
 import psycopg
-from fastapi import FastAPI, HTTPException
+import structlog
+from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel
 
 from config import settings
+
+structlog.configure(
+    processors=[
+        structlog.contextvars.merge_contextvars,
+        structlog.processors.add_log_level,
+        structlog.processors.TimeStamper(fmt="iso", utc=True),
+        structlog.processors.JSONRenderer(),
+    ],
+    wrapper_class=structlog.make_filtering_bound_logger(20),
+    logger_factory=structlog.PrintLoggerFactory(),
+    cache_logger_on_first_use=True,
+)
+
+log = structlog.get_logger()
 
 
 def connect():
@@ -29,6 +45,25 @@ class Message(BaseModel):
     text: str
 
 
+@app.middleware("http")
+async def logging_middleware(request: Request, call_next):
+    structlog.contextvars.clear_contextvars()
+    structlog.contextvars.bind_contextvars(
+        request_id=request.headers.get("x-request-id", "unknown")
+    )
+    start = time.perf_counter()
+    response = await call_next(request)
+    duration_ms = (time.perf_counter() - start) * 1000
+    log.info(
+        "request_completed",
+        method=request.method,
+        path=request.url.path,
+        status=response.status_code,
+        duration_ms=round(duration_ms, 2),
+    )
+    return response
+
+
 @app.get("/")
 def index():
     return {"message": settings.greeting}
@@ -36,13 +71,11 @@ def index():
 
 @app.get("/health")
 def health():
-    # liveness: дешёвый, не трогает БД
     return {"status": "ok"}
 
 
 @app.get("/ready")
 def ready():
-    # readiness: честно проверяет БД; connect_timeout=2 гарантирует таймаут
     try:
         with connect() as conn:
             conn.execute("SELECT 1")
