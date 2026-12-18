@@ -1,0 +1,11 @@
+groups:
+  - name: guestbook
+    rules:
+      - alert: HighRequestRate
+        expr: rate(http_requests_total[1m]) > 10
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High request rate on guestbook"
+          description: "Request rate is above 10 rps for 1 minute."
